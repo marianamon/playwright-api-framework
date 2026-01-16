@@ -1,0 +1,211 @@
+
+import { APIRequestContext, APIResponse } from '@playwright/test';
+
+/**
+ * Headers obligatorios para GET /audiences/{id}
+ */
+export type AudienceHeaders = {
+  /** Header requerido: cad-client */
+  cadClient: string;
+  /** Header requerido: matching-partner-id */
+  matchingPartnerId: number | string;
+};
+
+/**
+ * Tipos de respuesta (parcialmente tipados según el payload de ejemplo).
+ * Puedes ampliar los tipos si quieres el 100% de los campos estrictos.
+ */
+export interface AudienceResponse {
+  content: Audience;
+}
+
+export interface Audience {
+  id: number;
+  advertiserId: string;
+  clientId: string;
+  folder: {
+    id: number;
+    name: string;
+    isPublicAccess: boolean;
+    publicAccess: boolean;
+  };
+  agencyId: number;
+  matchingPartnerId: number;
+  audienceName: string;
+  size: number;
+  householdsNumber: number;
+  addressableSize: {
+    individualsCount: number;
+    householdsCount: number;
+  };
+  duplicateSize: number;
+  taxonomyMode: string;
+  status: string;
+  refreshStatus: string;
+  derivedStatus: string;
+  pushStatus: 'IN_PROGRESS' | string;
+  pushingToAmp: boolean;
+  pushingToPlaning: boolean;
+  createdBy: string;
+  updatedBy: string;
+  audienceSyndications: Array<{
+    id: number;
+    audienceId: number;
+    matchingPartnerId: number;
+    startDate: string;
+    endDate: string;
+    note: string;
+    syndicationPlatforms: Array<{
+      id: number;
+      platformName: string;
+      estimatedMatch: number;
+      seatId: string;
+      clientId: string;
+      contactName: string;
+      contactEmail: string;
+    }>;
+    createdDate: string;
+    updatedDate: string;
+    submittedBy: string;
+    status: string;
+    duidCode: string;
+  }>;
+  createdDate: string;
+  updatedDate: string;
+  refreshedDate: string;
+  version: number;
+  refreshed: boolean;
+  refreshable: boolean;
+  cloneable: boolean;
+  usage: string[];
+  aggregations: Array<{
+    name: string;
+    field: string;
+    function: string;
+    value: string;
+  }>;
+  editable: boolean;
+  pushHistory: Array<{
+    id: string;
+    date: string;
+    size: number;
+    bucket: string;
+    folder: string;
+  }>;
+  planningPushHistory: Array<{
+    id: string;
+    date: string;
+    size: number;
+    bucket: string;
+    folder: string;
+  }>;
+  inLineEditable: boolean;
+  deletable: boolean;
+  mergeable: boolean;
+  syndicable: boolean;
+  reportable: boolean;
+  geoReportable: boolean;
+  personaDashboardReportable: boolean;
+  personaDashboardStatus: string;
+  description: string;
+  starred: boolean;
+  lookALikeEnabled: boolean;
+  exportable: {
+    toAmp: boolean;
+    toPlanning: boolean;
+  };
+  tag: string;
+  audienceSet: {
+    id: number;
+    matchingPartnerId: number;
+    clientId: string;
+    folderId: number;
+    name: string;
+  };
+  cart: {
+    id: number;
+    cartAttributes: Array<{
+      id: number;
+      type: 'OTS' | string;
+      datasetName: string;
+      otsAttribute?: {
+        id: number;
+        attributeId: string;
+        datasetName: string;
+        path: string;
+        minSize: number;
+        maxSize: number;
+        status: string;
+        insight?: Array<Record<string, unknown>>;
+      };
+      taxonomyAttribute?: {
+        taxonomyAttributeId: number;
+      };
+      addedTimestamp: number;
+      sortOrder: number;
+      lowerBound: number;
+      upperBound: number;
+      nodeId: number;
+      slider: boolean;
+    }>;
+  };
+  setOrder: number;
+  marketBriefId: string;
+  type: 'SEED' | string;
+}
+
+/**
+ * Cliente de endpoints para Audiences
+ * - Requiere un APIRequestContext ya configurado con baseURL y auth comunes.
+ * - Este cliente agrega los headers específicos del recurso.
+ */
+export class AudiencesApi {
+  constructor(private readonly req: APIRequestContext) {}
+
+  /**
+   * GET /audiences/{id}
+   * @param id path param (int64)
+   * @param headers { cadClient, matchingPartnerId } headers obligatorios
+   * @returns APIResponse (usa .json() para obtener el body)
+   */
+  async getById(
+    id: number | string,
+    headers: AudienceHeaders
+  ): Promise<APIResponse> {
+    const res = await this.req.get(`/audiences/${id}`, {
+      headers: {
+        'cad-client': headers.cadClient,
+        'matching-partner-id': String(headers.matchingPartnerId),
+      },
+    });
+    return res;
+  }
+
+  /**
+   * Helper tipado que devuelve el body parseado como AudienceResponse.
+   * Lanza error si el status no es 2xx.
+   */
+  async getByIdJson(
+    id: number | string,
+    headers: AudienceHeaders
+  ): Promise<AudienceResponse> {
+    const res = await this.getById(id, headers);
+
+    if (!res.ok()) {
+      const text = await res.text().catch(() => '');
+      throw new Error(
+        `GET /audiences/${id} failed: ${res.status()} ${res.statusText()}\n${text}`
+      );
+    }
+
+    const contentType = res.headers()['content-type'] || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        `Unexpected content-type for /audiences/${id}: "${contentType}". Expected application/json`
+      );
+    }
+
+    const json = (await res.json()) as AudienceResponse;
+    return json;
+  }
+}
